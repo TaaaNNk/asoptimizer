@@ -1,0 +1,2 @@
+model_checkpoint_path: "best_checkpoint_roche"
+all_model_checkpoint_paths: "best_checkpoint_roche"

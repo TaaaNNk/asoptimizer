@@ -1,0 +1,795 @@
+nohup: 忽略输入
+2026-03-14 09:38:10.585056: I tensorflow/core/util/port.cc:110] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+2026-03-14 09:38:10.616005: I tensorflow/core/platform/cpu_feature_guard.cc:182] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 AVX512F AVX512_VNNI AVX512_BF16 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+2026-03-14 09:38:11.123679: W tensorflow/compiler/tf2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: Could not find TensorRT
+2026-03-14 09:38:17.857259: W tensorflow/core/common_runtime/gpu/gpu_device.cc:2052] TensorFlow was not built with CUDA kernel binaries compatible with compute capability 9.0. CUDA kernels will be jit-compiled from PTX, which could take 30 minutes or longer.
+2026-03-14 09:38:17.873200: W tensorflow/core/common_runtime/gpu/gpu_device.cc:2052] TensorFlow was not built with CUDA kernel binaries compatible with compute capability 9.0. CUDA kernels will be jit-compiled from PTX, which could take 30 minutes or longer.
+2026-03-14 09:38:18.016620: I tensorflow/core/common_runtime/gpu/gpu_device.cc:1639] Created device /device:GPU:0 with 78833 MB memory:  -> device: 0, name: NVIDIA H100 PCIe, pci bus id: 0000:61:00.0, compute capability: 9.0
+2026-03-14 09:38:18.037530: W tensorflow/core/common_runtime/gpu/gpu_device.cc:2052] TensorFlow was not built with CUDA kernel binaries compatible with compute capability 9.0. CUDA kernels will be jit-compiled from PTX, which could take 30 minutes or longer.
+2026-03-14 09:38:18.039977: I tensorflow/core/common_runtime/gpu/gpu_device.cc:1639] Created device /job:localhost/replica:0/task:0/device:GPU:0 with 78833 MB memory:  -> device: 0, name: NVIDIA H100 PCIe, pci bus id: 0000:61:00.0, compute capability: 9.0
+Num of GPUs: 1
+2
+Model: "model"
+__________________________________________________________________________________________________
+ Layer (type)                Output Shape                 Param #   Connected to                  
+==================================================================================================
+ input_2 (InputLayer)        [(None, 516, 516, 64)]       0         []                            
+                                                                                                  
+ input_3 (InputLayer)        [(None, 516, 516)]           0         []                            
+                                                                                                  
+ input_1 (InputLayer)        [(None, 516, 64)]            0         []                            
+                                                                                                  
+ edge_feat_mask (Masking)    (None, 516, 516, 64)         0         ['input_2[0][0]']             
+                                                                                                  
+ adj_stack_hops (Lambda)     (None, 516, 516, 16)         0         ['input_3[0][0]']             
+                                                                                                  
+ node_mask (Masking)         (None, 516, 64)              0         ['input_1[0][0]']             
+                                                                                                  
+ edge_emb (Dense)            (None, 516, 516, 64)         4160      ['edge_feat_mask[0][0]']      
+                                                                                                  
+ adj_emb (Dense)             (None, 516, 516, 64)         1088      ['adj_stack_hops[0][0]']      
+                                                                                                  
+ node_emb (Dense)            (None, 516, 64)              4160      ['node_mask[0][0]']           
+                                                                                                  
+ combine_edge (Add)          (None, 516, 516, 64)         0         ['edge_emb[0][0]',            
+                                                                     'adj_emb[0][0]']             
+                                                                                                  
+ virtual_node_embedding (Vi  (None, 524, 64)              512       ['node_emb[0][0]']            
+ rtualNodeEmbedding)                                                                              
+                                                                                                  
+ virtual_edge_embedding (Vi  (None, 524, 524, 64)         512       ['combine_edge[0][0]']        
+ rtualEdgeEmbedding)                                                                              
+                                                                                                  
+ norm_mha_00 (LayerNormaliz  (None, 524, 64)              128       ['virtual_node_embedding[0][0]
+ ation)                                                             ']                            
+                                                                                                  
+ norm_edge_00 (LayerNormali  (None, 524, 524, 64)         128       ['virtual_edge_embedding[0][0]
+ zation)                                                            ']                            
+                                                                                                  
+ dense_qkv_00 (Dense)        (None, 524, 192)             12480     ['norm_mha_00[0][0]']         
+                                                                                                  
+ dense_edge_b_00 (Dense)     (None, 524, 524, 32)         2080      ['norm_edge_00[0][0]']        
+                                                                                                  
+ attention_gates_00 (Dense)  (None, 524, 524, 32)         2080      ['norm_edge_00[0][0]']        
+                                                                                                  
+ mha_00 (EGT)                ((None, 524, 64),            0         ['dense_qkv_00[0][0]',        
+                              (None, 524, 524, 32),                  'dense_edge_b_00[0][0]',     
+                              (None, 524, 524, 32))                  'attention_gates_00[0][0]']  
+                                                                                                  
+ dense_mha_00 (Dense)        (None, 524, 64)              4160      ['mha_00[0][0]']              
+                                                                                                  
+ dense_edge_r_00 (Dense)     (None, 524, 524, 64)         2112      ['mha_00[0][1]']              
+                                                                                                  
+ res_mha_00 (Add)            (None, 524, 64)              0         ['dense_mha_00[0][0]',        
+                                                                     'virtual_node_embedding[0][0]
+                                                                    ']                            
+                                                                                                  
+ res_edge_00 (Add)           (None, 524, 524, 64)         0         ['dense_edge_r_00[0][0]',     
+                                                                     'virtual_edge_embedding[0][0]
+                                                                    ']                            
+                                                                                                  
+ norm_fnn_node_00 (LayerNor  (None, 524, 64)              128       ['res_mha_00[0][0]']          
+ malization)                                                                                      
+                                                                                                  
+ norm_fnn_edge_00 (LayerNor  (None, 524, 524, 64)         128       ['res_edge_00[0][0]']         
+ malization)                                                                                      
+                                                                                                  
+ fnn_lr1_node_00 (Dense)     (None, 524, 64)              4160      ['norm_fnn_node_00[0][0]']    
+                                                                                                  
+ fnn_lr1_edge_00 (Dense)     (None, 524, 524, 64)         4160      ['norm_fnn_edge_00[0][0]']    
+                                                                                                  
+ fnn_lr2_node_00 (Dense)     (None, 524, 64)              4160      ['fnn_lr1_node_00[0][0]']     
+                                                                                                  
+ fnn_lr2_edge_00 (Dense)     (None, 524, 524, 64)         4160      ['fnn_lr1_edge_00[0][0]']     
+                                                                                                  
+ res_fnn_node_00 (Add)       (None, 524, 64)              0         ['fnn_lr2_node_00[0][0]',     
+                                                                     'res_mha_00[0][0]']          
+                                                                                                  
+ res_fnn_edge_00 (Add)       (None, 524, 524, 64)         0         ['fnn_lr2_edge_00[0][0]',     
+                                                                     'res_edge_00[0][0]']         
+                                                                                                  
+ norm_mha_01 (LayerNormaliz  (None, 524, 64)              128       ['res_fnn_node_00[0][0]']     
+ ation)                                                                                           
+                                                                                                  
+ norm_edge_01 (LayerNormali  (None, 524, 524, 64)         128       ['res_fnn_edge_00[0][0]']     
+ zation)                                                                                          
+                                                                                                  
+ dense_qkv_01 (Dense)        (None, 524, 192)             12480     ['norm_mha_01[0][0]']         
+                                                                                                  
+ dense_edge_b_01 (Dense)     (None, 524, 524, 32)         2080      ['norm_edge_01[0][0]']        
+                                                                                                  
+ attention_gates_01 (Dense)  (None, 524, 524, 32)         2080      ['norm_edge_01[0][0]']        
+                                                                                                  
+ mha_01 (EGT)                ((None, 524, 64),            0         ['dense_qkv_01[0][0]',        
+                              (None, 524, 524, 32),                  'dense_edge_b_01[0][0]',     
+                              (None, 524, 524, 32))                  'attention_gates_01[0][0]']  
+                                                                                                  
+ dense_mha_01 (Dense)        (None, 524, 64)              4160      ['mha_01[0][0]']              
+                                                                                                  
+ dense_edge_r_01 (Dense)     (None, 524, 524, 64)         2112      ['mha_01[0][1]']              
+                                                                                                  
+ res_mha_01 (Add)            (None, 524, 64)              0         ['dense_mha_01[0][0]',        
+                                                                     'res_fnn_node_00[0][0]']     
+                                                                                                  
+ res_edge_01 (Add)           (None, 524, 524, 64)         0         ['dense_edge_r_01[0][0]',     
+                                                                     'res_fnn_edge_00[0][0]']     
+                                                                                                  
+ norm_fnn_node_01 (LayerNor  (None, 524, 64)              128       ['res_mha_01[0][0]']          
+ malization)                                                                                      
+                                                                                                  
+ norm_fnn_edge_01 (LayerNor  (None, 524, 524, 64)         128       ['res_edge_01[0][0]']         
+ malization)                                                                                      
+                                                                                                  
+ fnn_lr1_node_01 (Dense)     (None, 524, 64)              4160      ['norm_fnn_node_01[0][0]']    
+                                                                                                  
+ fnn_lr1_edge_01 (Dense)     (None, 524, 524, 64)         4160      ['norm_fnn_edge_01[0][0]']    
+                                                                                                  
+ fnn_lr2_node_01 (Dense)     (None, 524, 64)              4160      ['fnn_lr1_node_01[0][0]']     
+                                                                                                  
+ fnn_lr2_edge_01 (Dense)     (None, 524, 524, 64)         4160      ['fnn_lr1_edge_01[0][0]']     
+                                                                                                  
+ res_fnn_node_01 (Add)       (None, 524, 64)              0         ['fnn_lr2_node_01[0][0]',     
+                                                                     'res_mha_01[0][0]']          
+                                                                                                  
+ res_fnn_edge_01 (Add)       (None, 524, 524, 64)         0         ['fnn_lr2_edge_01[0][0]',     
+                                                                     'res_edge_01[0][0]']         
+                                                                                                  
+ norm_mha_02 (LayerNormaliz  (None, 524, 64)              128       ['res_fnn_node_01[0][0]']     
+ ation)                                                                                           
+                                                                                                  
+ norm_edge_02 (LayerNormali  (None, 524, 524, 64)         128       ['res_fnn_edge_01[0][0]']     
+ zation)                                                                                          
+                                                                                                  
+ dense_qkv_02 (Dense)        (None, 524, 192)             12480     ['norm_mha_02[0][0]']         
+                                                                                                  
+ dense_edge_b_02 (Dense)     (None, 524, 524, 32)         2080      ['norm_edge_02[0][0]']        
+                                                                                                  
+ attention_gates_02 (Dense)  (None, 524, 524, 32)         2080      ['norm_edge_02[0][0]']        
+                                                                                                  
+ mha_02 (EGT)                ((None, 524, 64),            0         ['dense_qkv_02[0][0]',        
+                              (None, 524, 524, 32),                  'dense_edge_b_02[0][0]',     
+                              (None, 524, 524, 32))                  'attention_gates_02[0][0]']  
+                                                                                                  
+ dense_mha_02 (Dense)        (None, 524, 64)              4160      ['mha_02[0][0]']              
+                                                                                                  
+ dense_edge_r_02 (Dense)     (None, 524, 524, 64)         2112      ['mha_02[0][1]']              
+                                                                                                  
+ res_mha_02 (Add)            (None, 524, 64)              0         ['dense_mha_02[0][0]',        
+                                                                     'res_fnn_node_01[0][0]']     
+                                                                                                  
+ res_edge_02 (Add)           (None, 524, 524, 64)         0         ['dense_edge_r_02[0][0]',     
+                                                                     'res_fnn_edge_01[0][0]']     
+                                                                                                  
+ norm_fnn_node_02 (LayerNor  (None, 524, 64)              128       ['res_mha_02[0][0]']          
+ malization)                                                                                      
+                                                                                                  
+ norm_fnn_edge_02 (LayerNor  (None, 524, 524, 64)         128       ['res_edge_02[0][0]']         
+ malization)                                                                                      
+                                                                                                  
+ fnn_lr1_node_02 (Dense)     (None, 524, 64)              4160      ['norm_fnn_node_02[0][0]']    
+                                                                                                  
+ fnn_lr1_edge_02 (Dense)     (None, 524, 524, 64)         4160      ['norm_fnn_edge_02[0][0]']    
+                                                                                                  
+ fnn_lr2_node_02 (Dense)     (None, 524, 64)              4160      ['fnn_lr1_node_02[0][0]']     
+                                                                                                  
+ fnn_lr2_edge_02 (Dense)     (None, 524, 524, 64)         4160      ['fnn_lr1_edge_02[0][0]']     
+                                                                                                  
+ res_fnn_node_02 (Add)       (None, 524, 64)              0         ['fnn_lr2_node_02[0][0]',     
+                                                                     'res_mha_02[0][0]']          
+                                                                                                  
+ res_fnn_edge_02 (Add)       (None, 524, 524, 64)         0         ['fnn_lr2_edge_02[0][0]',     
+                                                                     'res_edge_02[0][0]']         
+                                                                                                  
+ norm_mha_03 (LayerNormaliz  (None, 524, 64)              128       ['res_fnn_node_02[0][0]']     
+ ation)                                                                                           
+                                                                                                  
+ norm_edge_03 (LayerNormali  (None, 524, 524, 64)         128       ['res_fnn_edge_02[0][0]']     
+ zation)                                                                                          
+                                                                                                  
+ dense_qkv_03 (Dense)        (None, 524, 192)             12480     ['norm_mha_03[0][0]']         
+                                                                                                  
+ dense_edge_b_03 (Dense)     (None, 524, 524, 32)         2080      ['norm_edge_03[0][0]']        
+                                                                                                  
+ attention_gates_03 (Dense)  (None, 524, 524, 32)         2080      ['norm_edge_03[0][0]']        
+                                                                                                  
+ mha_03 (EGT)                ((None, 524, 64),            0         ['dense_qkv_03[0][0]',        
+                              (None, 524, 524, 32),                  'dense_edge_b_03[0][0]',     
+                              (None, 524, 524, 32))                  'attention_gates_03[0][0]']  
+                                                                                                  
+ dense_mha_03 (Dense)        (None, 524, 64)              4160      ['mha_03[0][0]']              
+                                                                                                  
+ dense_edge_r_03 (Dense)     (None, 524, 524, 64)         2112      ['mha_03[0][1]']              
+                                                                                                  
+ res_mha_03 (Add)            (None, 524, 64)              0         ['dense_mha_03[0][0]',        
+                                                                     'res_fnn_node_02[0][0]']     
+                                                                                                  
+ res_edge_03 (Add)           (None, 524, 524, 64)         0         ['dense_edge_r_03[0][0]',     
+                                                                     'res_fnn_edge_02[0][0]']     
+                                                                                                  
+ norm_fnn_node_03 (LayerNor  (None, 524, 64)              128       ['res_mha_03[0][0]']          
+ malization)                                                                                      
+                                                                                                  
+ norm_fnn_edge_03 (LayerNor  (None, 524, 524, 64)         128       ['res_edge_03[0][0]']         
+ malization)                                                                                      
+                                                                                                  
+ fnn_lr1_node_03 (Dense)     (None, 524, 64)              4160      ['norm_fnn_node_03[0][0]']    
+                                                                                                  
+ fnn_lr1_edge_03 (Dense)     (None, 524, 524, 64)         4160      ['norm_fnn_edge_03[0][0]']    
+                                                                                                  
+ fnn_lr2_node_03 (Dense)     (None, 524, 64)              4160      ['fnn_lr1_node_03[0][0]']     
+                                                                                                  
+ fnn_lr2_edge_03 (Dense)     (None, 524, 524, 64)         4160      ['fnn_lr1_edge_03[0][0]']     
+                                                                                                  
+ res_fnn_node_03 (Add)       (None, 524, 64)              0         ['fnn_lr2_node_03[0][0]',     
+                                                                     'res_mha_03[0][0]']          
+                                                                                                  
+ res_fnn_edge_03 (Add)       (None, 524, 524, 64)         0         ['fnn_lr2_edge_03[0][0]',     
+                                                                     'res_edge_03[0][0]']         
+                                                                                                  
+ norm_mha_04 (LayerNormaliz  (None, 524, 64)              128       ['res_fnn_node_03[0][0]']     
+ ation)                                                                                           
+                                                                                                  
+ norm_edge_04 (LayerNormali  (None, 524, 524, 64)         128       ['res_fnn_edge_03[0][0]']     
+ zation)                                                                                          
+                                                                                                  
+ dense_qkv_04 (Dense)        (None, 524, 192)             12480     ['norm_mha_04[0][0]']         
+                                                                                                  
+ dense_edge_b_04 (Dense)     (None, 524, 524, 32)         2080      ['norm_edge_04[0][0]']        
+                                                                                                  
+ attention_gates_04 (Dense)  (None, 524, 524, 32)         2080      ['norm_edge_04[0][0]']        
+                                                                                                  
+ mha_04 (EGT)                ((None, 524, 64),            0         ['dense_qkv_04[0][0]',        
+                              (None, 524, 524, 32),                  'dense_edge_b_04[0][0]',     
+                              (None, 524, 524, 32))                  'attention_gates_04[0][0]']  
+                                                                                                  
+ dense_mha_04 (Dense)        (None, 524, 64)              4160      ['mha_04[0][0]']              
+                                                                                                  
+ dense_edge_r_04 (Dense)     (None, 524, 524, 64)         2112      ['mha_04[0][1]']              
+                                                                                                  
+ res_mha_04 (Add)            (None, 524, 64)              0         ['dense_mha_04[0][0]',        
+                                                                     'res_fnn_node_03[0][0]']     
+                                                                                                  
+ res_edge_04 (Add)           (None, 524, 524, 64)         0         ['dense_edge_r_04[0][0]',     
+                                                                     'res_fnn_edge_03[0][0]']     
+                                                                                                  
+ norm_fnn_node_04 (LayerNor  (None, 524, 64)              128       ['res_mha_04[0][0]']          
+ malization)                                                                                      
+                                                                                                  
+ norm_fnn_edge_04 (LayerNor  (None, 524, 524, 64)         128       ['res_edge_04[0][0]']         
+ malization)                                                                                      
+                                                                                                  
+ fnn_lr1_node_04 (Dense)     (None, 524, 64)              4160      ['norm_fnn_node_04[0][0]']    
+                                                                                                  
+ fnn_lr1_edge_04 (Dense)     (None, 524, 524, 64)         4160      ['norm_fnn_edge_04[0][0]']    
+                                                                                                  
+ fnn_lr2_node_04 (Dense)     (None, 524, 64)              4160      ['fnn_lr1_node_04[0][0]']     
+                                                                                                  
+ fnn_lr2_edge_04 (Dense)     (None, 524, 524, 64)         4160      ['fnn_lr1_edge_04[0][0]']     
+                                                                                                  
+ res_fnn_node_04 (Add)       (None, 524, 64)              0         ['fnn_lr2_node_04[0][0]',     
+                                                                     'res_mha_04[0][0]']          
+                                                                                                  
+ res_fnn_edge_04 (Add)       (None, 524, 524, 64)         0         ['fnn_lr2_edge_04[0][0]',     
+                                                                     'res_edge_04[0][0]']         
+                                                                                                  
+ norm_mha_05 (LayerNormaliz  (None, 524, 64)              128       ['res_fnn_node_04[0][0]']     
+ ation)                                                                                           
+                                                                                                  
+ norm_edge_05 (LayerNormali  (None, 524, 524, 64)         128       ['res_fnn_edge_04[0][0]']     
+ zation)                                                                                          
+                                                                                                  
+ dense_qkv_05 (Dense)        (None, 524, 192)             12480     ['norm_mha_05[0][0]']         
+                                                                                                  
+ dense_edge_b_05 (Dense)     (None, 524, 524, 32)         2080      ['norm_edge_05[0][0]']        
+                                                                                                  
+ attention_gates_05 (Dense)  (None, 524, 524, 32)         2080      ['norm_edge_05[0][0]']        
+                                                                                                  
+ mha_05 (EGT)                ((None, 524, 64),            0         ['dense_qkv_05[0][0]',        
+                              (None, 524, 524, 32),                  'dense_edge_b_05[0][0]',     
+                              (None, 524, 524, 32))                  'attention_gates_05[0][0]']  
+                                                                                                  
+ dense_mha_05 (Dense)        (None, 524, 64)              4160      ['mha_05[0][0]']              
+                                                                                                  
+ dense_edge_r_05 (Dense)     (None, 524, 524, 64)         2112      ['mha_05[0][1]']              
+                                                                                                  
+ res_mha_05 (Add)            (None, 524, 64)              0         ['dense_mha_05[0][0]',        
+                                                                     'res_fnn_node_04[0][0]']     
+                                                                                                  
+ res_edge_05 (Add)           (None, 524, 524, 64)         0         ['dense_edge_r_05[0][0]',     
+                                                                     'res_fnn_edge_04[0][0]']     
+                                                                                                  
+ norm_fnn_node_05 (LayerNor  (None, 524, 64)              128       ['res_mha_05[0][0]']          
+ malization)                                                                                      
+                                                                                                  
+ norm_fnn_edge_05 (LayerNor  (None, 524, 524, 64)         128       ['res_edge_05[0][0]']         
+ malization)                                                                                      
+                                                                                                  
+ fnn_lr1_node_05 (Dense)     (None, 524, 64)              4160      ['norm_fnn_node_05[0][0]']    
+                                                                                                  
+ fnn_lr1_edge_05 (Dense)     (None, 524, 524, 64)         4160      ['norm_fnn_edge_05[0][0]']    
+                                                                                                  
+ fnn_lr2_node_05 (Dense)     (None, 524, 64)              4160      ['fnn_lr1_node_05[0][0]']     
+                                                                                                  
+ fnn_lr2_edge_05 (Dense)     (None, 524, 524, 64)         4160      ['fnn_lr1_edge_05[0][0]']     
+                                                                                                  
+ res_fnn_node_05 (Add)       (None, 524, 64)              0         ['fnn_lr2_node_05[0][0]',     
+                                                                     'res_mha_05[0][0]']          
+                                                                                                  
+ res_fnn_edge_05 (Add)       (None, 524, 524, 64)         0         ['fnn_lr2_edge_05[0][0]',     
+                                                                     'res_edge_05[0][0]']         
+                                                                                                  
+ norm_mha_06 (LayerNormaliz  (None, 524, 64)              128       ['res_fnn_node_05[0][0]']     
+ ation)                                                                                           
+                                                                                                  
+ norm_edge_06 (LayerNormali  (None, 524, 524, 64)         128       ['res_fnn_edge_05[0][0]']     
+ zation)                                                                                          
+                                                                                                  
+ dense_qkv_06 (Dense)        (None, 524, 192)             12480     ['norm_mha_06[0][0]']         
+                                                                                                  
+ dense_edge_b_06 (Dense)     (None, 524, 524, 32)         2080      ['norm_edge_06[0][0]']        
+                                                                                                  
+ attention_gates_06 (Dense)  (None, 524, 524, 32)         2080      ['norm_edge_06[0][0]']        
+                                                                                                  
+ mha_06 (EGT)                ((None, 524, 64),            0         ['dense_qkv_06[0][0]',        
+                              (None, 524, 524, 32),                  'dense_edge_b_06[0][0]',     
+                              (None, 524, 524, 32))                  'attention_gates_06[0][0]']  
+                                                                                                  
+ dense_mha_06 (Dense)        (None, 524, 64)              4160      ['mha_06[0][0]']              
+                                                                                                  
+ dense_edge_r_06 (Dense)     (None, 524, 524, 64)         2112      ['mha_06[0][1]']              
+                                                                                                  
+ res_mha_06 (Add)            (None, 524, 64)              0         ['dense_mha_06[0][0]',        
+                                                                     'res_fnn_node_05[0][0]']     
+                                                                                                  
+ res_edge_06 (Add)           (None, 524, 524, 64)         0         ['dense_edge_r_06[0][0]',     
+                                                                     'res_fnn_edge_05[0][0]']     
+                                                                                                  
+ norm_fnn_node_06 (LayerNor  (None, 524, 64)              128       ['res_mha_06[0][0]']          
+ malization)                                                                                      
+                                                                                                  
+ norm_fnn_edge_06 (LayerNor  (None, 524, 524, 64)         128       ['res_edge_06[0][0]']         
+ malization)                                                                                      
+                                                                                                  
+ fnn_lr1_node_06 (Dense)     (None, 524, 64)              4160      ['norm_fnn_node_06[0][0]']    
+                                                                                                  
+ fnn_lr1_edge_06 (Dense)     (None, 524, 524, 64)         4160      ['norm_fnn_edge_06[0][0]']    
+                                                                                                  
+ fnn_lr2_node_06 (Dense)     (None, 524, 64)              4160      ['fnn_lr1_node_06[0][0]']     
+                                                                                                  
+ fnn_lr2_edge_06 (Dense)     (None, 524, 524, 64)         4160      ['fnn_lr1_edge_06[0][0]']     
+                                                                                                  
+ res_fnn_node_06 (Add)       (None, 524, 64)              0         ['fnn_lr2_node_06[0][0]',     
+                                                                     'res_mha_06[0][0]']          
+                                                                                                  
+ res_fnn_edge_06 (Add)       (None, 524, 524, 64)         0         ['fnn_lr2_edge_06[0][0]',     
+                                                                     'res_edge_06[0][0]']         
+                                                                                                  
+ norm_mha_07 (LayerNormaliz  (None, 524, 64)              128       ['res_fnn_node_06[0][0]']     
+ ation)                                                                                           
+                                                                                                  
+ norm_edge_07 (LayerNormali  (None, 524, 524, 64)         128       ['res_fnn_edge_06[0][0]']     
+ zation)                                                                                          
+                                                                                                  
+ dense_qkv_07 (Dense)        (None, 524, 192)             12480     ['norm_mha_07[0][0]']         
+                                                                                                  
+ dense_edge_b_07 (Dense)     (None, 524, 524, 32)         2080      ['norm_edge_07[0][0]']        
+                                                                                                  
+ attention_gates_07 (Dense)  (None, 524, 524, 32)         2080      ['norm_edge_07[0][0]']        
+                                                                                                  
+ mha_07 (EGT)                ((None, 524, 64),            0         ['dense_qkv_07[0][0]',        
+                              (None, 524, 524, 32),                  'dense_edge_b_07[0][0]',     
+                              (None, 524, 524, 32))                  'attention_gates_07[0][0]']  
+                                                                                                  
+ dense_mha_07 (Dense)        (None, 524, 64)              4160      ['mha_07[0][0]']              
+                                                                                                  
+ dense_edge_r_07 (Dense)     (None, 524, 524, 64)         2112      ['mha_07[0][1]']              
+                                                                                                  
+ res_mha_07 (Add)            (None, 524, 64)              0         ['dense_mha_07[0][0]',        
+                                                                     'res_fnn_node_06[0][0]']     
+                                                                                                  
+ res_edge_07 (Add)           (None, 524, 524, 64)         0         ['dense_edge_r_07[0][0]',     
+                                                                     'res_fnn_edge_06[0][0]']     
+                                                                                                  
+ norm_fnn_node_07 (LayerNor  (None, 524, 64)              128       ['res_mha_07[0][0]']          
+ malization)                                                                                      
+                                                                                                  
+ norm_fnn_edge_07 (LayerNor  (None, 524, 524, 64)         128       ['res_edge_07[0][0]']         
+ malization)                                                                                      
+                                                                                                  
+ fnn_lr1_node_07 (Dense)     (None, 524, 64)              4160      ['norm_fnn_node_07[0][0]']    
+                                                                                                  
+ fnn_lr1_edge_07 (Dense)     (None, 524, 524, 64)         4160      ['norm_fnn_edge_07[0][0]']    
+                                                                                                  
+ fnn_lr2_node_07 (Dense)     (None, 524, 64)              4160      ['fnn_lr1_node_07[0][0]']     
+                                                                                                  
+ fnn_lr2_edge_07 (Dense)     (None, 524, 524, 64)         4160      ['fnn_lr1_edge_07[0][0]']     
+                                                                                                  
+ res_fnn_node_07 (Add)       (None, 524, 64)              0         ['fnn_lr2_node_07[0][0]',     
+                                                                     'res_mha_07[0][0]']          
+                                                                                                  
+ res_fnn_edge_07 (Add)       (None, 524, 524, 64)         0         ['fnn_lr2_edge_07[0][0]',     
+                                                                     'res_edge_07[0][0]']         
+                                                                                                  
+ norm_mha_08 (LayerNormaliz  (None, 524, 64)              128       ['res_fnn_node_07[0][0]']     
+ ation)                                                                                           
+                                                                                                  
+ norm_edge_08 (LayerNormali  (None, 524, 524, 64)         128       ['res_fnn_edge_07[0][0]']     
+ zation)                                                                                          
+                                                                                                  
+ dense_qkv_08 (Dense)        (None, 524, 192)             12480     ['norm_mha_08[0][0]']         
+                                                                                                  
+ dense_edge_b_08 (Dense)     (None, 524, 524, 32)         2080      ['norm_edge_08[0][0]']        
+                                                                                                  
+ attention_gates_08 (Dense)  (None, 524, 524, 32)         2080      ['norm_edge_08[0][0]']        
+                                                                                                  
+ mha_08 (EGT)                ((None, 524, 64),            0         ['dense_qkv_08[0][0]',        
+                              (None, 524, 524, 32),                  'dense_edge_b_08[0][0]',     
+                              (None, 524, 524, 32))                  'attention_gates_08[0][0]']  
+                                                                                                  
+ dense_mha_08 (Dense)        (None, 524, 64)              4160      ['mha_08[0][0]']              
+                                                                                                  
+ dense_edge_r_08 (Dense)     (None, 524, 524, 64)         2112      ['mha_08[0][1]']              
+                                                                                                  
+ res_mha_08 (Add)            (None, 524, 64)              0         ['dense_mha_08[0][0]',        
+                                                                     'res_fnn_node_07[0][0]']     
+                                                                                                  
+ res_edge_08 (Add)           (None, 524, 524, 64)         0         ['dense_edge_r_08[0][0]',     
+                                                                     'res_fnn_edge_07[0][0]']     
+                                                                                                  
+ norm_fnn_node_08 (LayerNor  (None, 524, 64)              128       ['res_mha_08[0][0]']          
+ malization)                                                                                      
+                                                                                                  
+ norm_fnn_edge_08 (LayerNor  (None, 524, 524, 64)         128       ['res_edge_08[0][0]']         
+ malization)                                                                                      
+                                                                                                  
+ fnn_lr1_node_08 (Dense)     (None, 524, 64)              4160      ['norm_fnn_node_08[0][0]']    
+                                                                                                  
+ fnn_lr1_edge_08 (Dense)     (None, 524, 524, 64)         4160      ['norm_fnn_edge_08[0][0]']    
+                                                                                                  
+ fnn_lr2_node_08 (Dense)     (None, 524, 64)              4160      ['fnn_lr1_node_08[0][0]']     
+                                                                                                  
+ fnn_lr2_edge_08 (Dense)     (None, 524, 524, 64)         4160      ['fnn_lr1_edge_08[0][0]']     
+                                                                                                  
+ res_fnn_node_08 (Add)       (None, 524, 64)              0         ['fnn_lr2_node_08[0][0]',     
+                                                                     'res_mha_08[0][0]']          
+                                                                                                  
+ res_fnn_edge_08 (Add)       (None, 524, 524, 64)         0         ['fnn_lr2_edge_08[0][0]',     
+                                                                     'res_edge_08[0][0]']         
+                                                                                                  
+ norm_mha_09 (LayerNormaliz  (None, 524, 64)              128       ['res_fnn_node_08[0][0]']     
+ ation)                                                                                           
+                                                                                                  
+ norm_edge_09 (LayerNormali  (None, 524, 524, 64)         128       ['res_fnn_edge_08[0][0]']     
+ zation)                                                                                          
+                                                                                                  
+ dense_qkv_09 (Dense)        (None, 524, 192)             12480     ['norm_mha_09[0][0]']         
+                                                                                                  
+ dense_edge_b_09 (Dense)     (None, 524, 524, 32)         2080      ['norm_edge_09[0][0]']        
+                                                                                                  
+ attention_gates_09 (Dense)  (None, 524, 524, 32)         2080      ['norm_edge_09[0][0]']        
+                                                                                                  
+ mha_09 (EGT)                ((None, 524, 64),            0         ['dense_qkv_09[0][0]',        
+                              (None, 524, 524, 32),                  'dense_edge_b_09[0][0]',     
+                              (None, 524, 524, 32))                  'attention_gates_09[0][0]']  
+                                                                                                  
+ dense_mha_09 (Dense)        (None, 524, 64)              4160      ['mha_09[0][0]']              
+                                                                                                  
+ dense_edge_r_09 (Dense)     (None, 524, 524, 64)         2112      ['mha_09[0][1]']              
+                                                                                                  
+ res_mha_09 (Add)            (None, 524, 64)              0         ['dense_mha_09[0][0]',        
+                                                                     'res_fnn_node_08[0][0]']     
+                                                                                                  
+ res_edge_09 (Add)           (None, 524, 524, 64)         0         ['dense_edge_r_09[0][0]',     
+                                                                     'res_fnn_edge_08[0][0]']     
+                                                                                                  
+ norm_fnn_node_09 (LayerNor  (None, 524, 64)              128       ['res_mha_09[0][0]']          
+ malization)                                                                                      
+                                                                                                  
+ norm_fnn_edge_09 (LayerNor  (None, 524, 524, 64)         128       ['res_edge_09[0][0]']         
+ malization)                                                                                      
+                                                                                                  
+ fnn_lr1_node_09 (Dense)     (None, 524, 64)              4160      ['norm_fnn_node_09[0][0]']    
+                                                                                                  
+ fnn_lr1_edge_09 (Dense)     (None, 524, 524, 64)         4160      ['norm_fnn_edge_09[0][0]']    
+                                                                                                  
+ fnn_lr2_node_09 (Dense)     (None, 524, 64)              4160      ['fnn_lr1_node_09[0][0]']     
+                                                                                                  
+ fnn_lr2_edge_09 (Dense)     (None, 524, 524, 64)         4160      ['fnn_lr1_edge_09[0][0]']     
+                                                                                                  
+ res_fnn_node_09 (Add)       (None, 524, 64)              0         ['fnn_lr2_node_09[0][0]',     
+                                                                     'res_mha_09[0][0]']          
+                                                                                                  
+ res_fnn_edge_09 (Add)       (None, 524, 524, 64)         0         ['fnn_lr2_edge_09[0][0]',     
+                                                                     'res_edge_09[0][0]']         
+                                                                                                  
+ norm_mha_10 (LayerNormaliz  (None, 524, 64)              128       ['res_fnn_node_09[0][0]']     
+ ation)                                                                                           
+                                                                                                  
+ norm_edge_10 (LayerNormali  (None, 524, 524, 64)         128       ['res_fnn_edge_09[0][0]']     
+ zation)                                                                                          
+                                                                                                  
+ dense_qkv_10 (Dense)        (None, 524, 192)             12480     ['norm_mha_10[0][0]']         
+                                                                                                  
+ dense_edge_b_10 (Dense)     (None, 524, 524, 32)         2080      ['norm_edge_10[0][0]']        
+                                                                                                  
+ attention_gates_10 (Dense)  (None, 524, 524, 32)         2080      ['norm_edge_10[0][0]']        
+                                                                                                  
+ mha_10 (EGT)                ((None, 524, 64),            0         ['dense_qkv_10[0][0]',        
+                              (None, 524, 524, 32),                  'dense_edge_b_10[0][0]',     
+                              (None, 524, 524, 32))                  'attention_gates_10[0][0]']  
+                                                                                                  
+ dense_mha_10 (Dense)        (None, 524, 64)              4160      ['mha_10[0][0]']              
+                                                                                                  
+ dense_edge_r_10 (Dense)     (None, 524, 524, 64)         2112      ['mha_10[0][1]']              
+                                                                                                  
+ res_mha_10 (Add)            (None, 524, 64)              0         ['dense_mha_10[0][0]',        
+                                                                     'res_fnn_node_09[0][0]']     
+                                                                                                  
+ res_edge_10 (Add)           (None, 524, 524, 64)         0         ['dense_edge_r_10[0][0]',     
+                                                                     'res_fnn_edge_09[0][0]']     
+                                                                                                  
+ norm_fnn_node_10 (LayerNor  (None, 524, 64)              128       ['res_mha_10[0][0]']          
+ malization)                                                                                      
+                                                                                                  
+ norm_fnn_edge_10 (LayerNor  (None, 524, 524, 64)         128       ['res_edge_10[0][0]']         
+ malization)                                                                                      
+                                                                                                  
+ fnn_lr1_node_10 (Dense)     (None, 524, 64)              4160      ['norm_fnn_node_10[0][0]']    
+                                                                                                  
+ fnn_lr1_edge_10 (Dense)     (None, 524, 524, 64)         4160      ['norm_fnn_edge_10[0][0]']    
+                                                                                                  
+ fnn_lr2_node_10 (Dense)     (None, 524, 64)              4160      ['fnn_lr1_node_10[0][0]']     
+                                                                                                  
+ fnn_lr2_edge_10 (Dense)     (None, 524, 524, 64)         4160      ['fnn_lr1_edge_10[0][0]']     
+                                                                                                  
+ res_fnn_node_10 (Add)       (None, 524, 64)              0         ['fnn_lr2_node_10[0][0]',     
+                                                                     'res_mha_10[0][0]']          
+                                                                                                  
+ res_fnn_edge_10 (Add)       (None, 524, 524, 64)         0         ['fnn_lr2_edge_10[0][0]',     
+                                                                     'res_edge_10[0][0]']         
+                                                                                                  
+ norm_mha_11 (LayerNormaliz  (None, 524, 64)              128       ['res_fnn_node_10[0][0]']     
+ ation)                                                                                           
+                                                                                                  
+ norm_edge_11 (LayerNormali  (None, 524, 524, 64)         128       ['res_fnn_edge_10[0][0]']     
+ zation)                                                                                          
+                                                                                                  
+ dense_qkv_11 (Dense)        (None, 524, 192)             12480     ['norm_mha_11[0][0]']         
+                                                                                                  
+ dense_edge_b_11 (Dense)     (None, 524, 524, 32)         2080      ['norm_edge_11[0][0]']        
+                                                                                                  
+ attention_gates_11 (Dense)  (None, 524, 524, 32)         2080      ['norm_edge_11[0][0]']        
+                                                                                                  
+ mha_11 (EGT)                ((None, 524, 64),            0         ['dense_qkv_11[0][0]',        
+                              (None, 524, 524, 32),                  'dense_edge_b_11[0][0]',     
+                              (None, 524, 524, 32))                  'attention_gates_11[0][0]']  
+                                                                                                  
+ dense_mha_11 (Dense)        (None, 524, 64)              4160      ['mha_11[0][0]']              
+                                                                                                  
+ dense_edge_r_11 (Dense)     (None, 524, 524, 64)         2112      ['mha_11[0][1]']              
+                                                                                                  
+ res_mha_11 (Add)            (None, 524, 64)              0         ['dense_mha_11[0][0]',        
+                                                                     'res_fnn_node_10[0][0]']     
+                                                                                                  
+ res_edge_11 (Add)           (None, 524, 524, 64)         0         ['dense_edge_r_11[0][0]',     
+                                                                     'res_fnn_edge_10[0][0]']     
+                                                                                                  
+ norm_fnn_node_11 (LayerNor  (None, 524, 64)              128       ['res_mha_11[0][0]']          
+ malization)                                                                                      
+                                                                                                  
+ norm_fnn_edge_11 (LayerNor  (None, 524, 524, 64)         128       ['res_edge_11[0][0]']         
+ malization)                                                                                      
+                                                                                                  
+ fnn_lr1_node_11 (Dense)     (None, 524, 64)              4160      ['norm_fnn_node_11[0][0]']    
+                                                                                                  
+ fnn_lr1_edge_11 (Dense)     (None, 524, 524, 64)         4160      ['norm_fnn_edge_11[0][0]']    
+                                                                                                  
+ fnn_lr2_node_11 (Dense)     (None, 524, 64)              4160      ['fnn_lr1_node_11[0][0]']     
+                                                                                                  
+ fnn_lr2_edge_11 (Dense)     (None, 524, 524, 64)         4160      ['fnn_lr1_edge_11[0][0]']     
+                                                                                                  
+ res_fnn_node_11 (Add)       (None, 524, 64)              0         ['fnn_lr2_node_11[0][0]',     
+                                                                     'res_mha_11[0][0]']          
+                                                                                                  
+ res_fnn_edge_11 (Add)       (None, 524, 524, 64)         0         ['fnn_lr2_edge_11[0][0]',     
+                                                                     'res_edge_11[0][0]']         
+                                                                                                  
+ node_norm_final (LayerNorm  (None, 524, 64)              128       ['res_fnn_node_11[0][0]']     
+ alization)                                                                                       
+                                                                                                  
+ edge_norm_final (LayerNorm  (None, 524, 524, 64)         128       ['res_fnn_edge_11[0][0]']     
+ alization)                                                                                       
+                                                                                                  
+ get_virtual_nodes (GetVirt  (None, 8, 64)                0         ['node_norm_final[0][0]']     
+ ualNodes)                                                                                        
+                                                                                                  
+ crop_edge_channels (Lambda  (None, 516, 516, 64)         0         ['edge_norm_final[0][0]']     
+ )                                                                                                
+                                                                                                  
+ virtual_nodes_flatten (Fla  (None, 512)                  0         ['get_virtual_nodes[0][0]']   
+ tten)                                                                                            
+                                                                                                  
+ edge_glob_avg_pool (Masked  (None, 64)                   0         ['crop_edge_channels[0][0]']  
+ GlobalAvgPooling2D)                                                                              
+                                                                                                  
+ cat_node_and_edge_out (Con  (None, 576)                  0         ['virtual_nodes_flatten[0][0]'
+ catenate)                                                          , 'edge_glob_avg_pool[0][0]'] 
+                                                                                                  
+ mlp_out_0 (Dense)           (None, 64)                   36928     ['cat_node_and_edge_out[0][0]'
+                                                                    ]                             
+                                                                                                  
+ mlp_out_1 (Dense)           (None, 64)                   4160      ['mlp_out_0[0][0]']           
+                                                                                                  
+ dense (Dense)               (None, 1)                    65        ['mlp_out_1[0][0]']           
+                                                                                                  
+==================================================================================================
+Total params: 532609 (2.03 MB)
+Trainable params: 532609 (2.03 MB)
+Non-trainable params: 0 (0.00 Byte)
+__________________________________________________________________________________________________
+2026-03-14 09:38:43.832380: I tensorflow/compiler/xla/stream_executor/cuda/cuda_blas.cc:606] TensorFloat-32 will be used for the matrix multiplication. This will only be logged once.
+2026-03-14 09:38:44.060497: I tensorflow/compiler/xla/stream_executor/cuda/cuda_dnn.cc:432] Loaded cuDNN version 8902
+2026-03-14 09:38:47.870022: I tensorflow/compiler/xla/service/service.cc:168] XLA service 0x7f8a5944f350 initialized for platform CUDA (this does not guarantee that XLA will be used). Devices:
+2026-03-14 09:38:47.870070: I tensorflow/compiler/xla/service/service.cc:176]   StreamExecutor device (0): NVIDIA H100 PCIe, Compute Capability 9.0
+2026-03-14 09:38:47.873514: I tensorflow/compiler/mlir/tensorflow/utils/dump_mlir_util.cc:255] disabling MLIR crash reproducer, set env var `MLIR_CRASH_REPRODUCER_DIRECTORY` to enable.
+2026-03-14 09:38:47.919487: I tensorflow/tsl/platform/default/subprocess.cc:304] Start cannot spawn child process: No such file or directory
+2026-03-14 09:38:47.976402: I ./tensorflow/compiler/jit/device_compiler.h:186] Compiled cluster using XLA!  This line is logged at most once for the lifetime of the process.
+****************************************
+Epoch: 0
+Training loss: 0.0399, Training accuracy: 0.6480
+Validation loss: 0.0455, Validation accuracy: 0.5842
+Pearson corr:0.4211
+Spearman correlation:0.4949
+[*] Best epoch: 0
+[*] Best epoch: 0
+****************************************
+Epoch: 1
+Training loss: 0.0329, Training accuracy: 0.7200
+Validation loss: 0.0395, Validation accuracy: 0.6482
+Pearson corr:0.4933
+Spearman correlation:0.5124
+[*] Best epoch: 1
+[*] Best epoch: 1
+****************************************
+Epoch: 2
+Training loss: 0.0292, Training accuracy: 0.7513
+Validation loss: 0.0367, Validation accuracy: 0.6882
+Pearson corr:0.5556
+Spearman correlation:0.5069
+[*] Best epoch: 2
+[*] Best epoch: 2
+****************************************
+Epoch: 3
+Training loss: 0.0265, Training accuracy: 0.7761
+Validation loss: 0.0341, Validation accuracy: 0.7155
+Pearson corr:0.5509
+Spearman correlation:0.4976
+[*] Best epoch: 3
+****************************************
+Epoch: 4
+Training loss: 0.0244, Training accuracy: 0.7928
+Validation loss: 0.0344, Validation accuracy: 0.6989
+Pearson corr:0.5350
+Spearman correlation:0.4988
+****************************************
+Epoch: 5
+Training loss: 0.0229, Training accuracy: 0.8058
+Validation loss: 0.0313, Validation accuracy: 0.7373
+Pearson corr:0.5984
+Spearman correlation:0.5518
+[*] Best epoch: 5
+[*] Best epoch: 5
+****************************************
+Epoch: 6
+Training loss: 0.0214, Training accuracy: 0.8203
+Validation loss: 0.0317, Validation accuracy: 0.7403
+Pearson corr:0.5640
+Spearman correlation:0.5152
+[*] Best epoch: 6
+****************************************
+Epoch: 7
+Training loss: 0.0203, Training accuracy: 0.8277
+Validation loss: 0.0323, Validation accuracy: 0.7339
+Pearson corr:0.5493
+Spearman correlation:0.5044
+****************************************
+Epoch: 8
+Training loss: 0.0193, Training accuracy: 0.8390
+Validation loss: 0.0297, Validation accuracy: 0.7455
+Pearson corr:0.5570
+Spearman correlation:0.5175
+[*] Best epoch: 8
+****************************************
+Epoch: 9
+Training loss: 0.0183, Training accuracy: 0.8472
+Validation loss: 0.0298, Validation accuracy: 0.7465
+Pearson corr:0.5762
+Spearman correlation:0.5508
+[*] Best epoch: 9
+****************************************
+Epoch: 10
+Training loss: 0.0176, Training accuracy: 0.8543
+Validation loss: 0.0311, Validation accuracy: 0.7393
+Pearson corr:0.6099
+Spearman correlation:0.5712
+[*] Best epoch: 10
+****************************************
+Epoch: 11
+Training loss: 0.0169, Training accuracy: 0.8597
+Validation loss: 0.0301, Validation accuracy: 0.7463
+Pearson corr:0.6058
+Spearman correlation:0.5797
+****************************************
+Epoch: 12
+Training loss: 0.0164, Training accuracy: 0.8639
+Validation loss: 0.0299, Validation accuracy: 0.7463
+Pearson corr:0.6015
+Spearman correlation:0.5648
+****************************************
+Epoch: 13
+Training loss: 0.0157, Training accuracy: 0.8697
+Validation loss: 0.0283, Validation accuracy: 0.7560
+Pearson corr:0.5924
+Spearman correlation:0.5669
+[*] Best epoch: 13
+****************************************
+Epoch: 14
+Training loss: 0.0152, Training accuracy: 0.8739
+Validation loss: 0.0305, Validation accuracy: 0.7582
+Pearson corr:0.6431
+Spearman correlation:0.6217
+[*] Best epoch: 14
+[*] Best epoch: 14
+****************************************
+Epoch: 15
+Training loss: 0.0147, Training accuracy: 0.8776
+Validation loss: 0.0300, Validation accuracy: 0.7627
+Pearson corr:0.6239
+Spearman correlation:0.5862
+[*] Best epoch: 15
+****************************************
+Epoch: 16
+Training loss: 0.0144, Training accuracy: 0.8816
+Validation loss: 0.0303, Validation accuracy: 0.7488
+Pearson corr:0.6352
+Spearman correlation:0.5978
+****************************************
+Epoch: 17
+Training loss: 0.0138, Training accuracy: 0.8866
+Validation loss: 0.0311, Validation accuracy: 0.7493
+Pearson corr:0.6295
+Spearman correlation:0.5875
+****************************************
+Epoch: 18
+Training loss: 0.0135, Training accuracy: 0.8892
+Validation loss: 0.0282, Validation accuracy: 0.7646
+Pearson corr:0.6794
+Spearman correlation:0.6507
+[*] Best epoch: 18
+[*] Best epoch: 18
+****************************************
+Epoch: 19
+Training loss: 0.0131, Training accuracy: 0.8911
+Validation loss: 0.0293, Validation accuracy: 0.7562
+Pearson corr:0.6589
+Spearman correlation:0.6382
+****************************************
+Epoch: 20
+Training loss: 0.0128, Training accuracy: 0.8947
+Validation loss: 0.0283, Validation accuracy: 0.7570
+Pearson corr:0.6761
+Spearman correlation:0.6579
+****************************************
+Epoch: 21
+Training loss: 0.0124, Training accuracy: 0.8973
+Validation loss: 0.0286, Validation accuracy: 0.7632
+Pearson corr:0.6825
+Spearman correlation:0.6534
+[*] Best epoch: 21
+****************************************
+Epoch: 22
+Training loss: 0.0121, Training accuracy: 0.9016
+Validation loss: 0.0290, Validation accuracy: 0.7609
+Pearson corr:0.6400
+Spearman correlation:0.6159
