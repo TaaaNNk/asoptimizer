@@ -176,11 +176,11 @@ class DataSet:
             test_data      = parse_fn(dataset(TEST_DATA))
             screen_data      = parse_fn_screen(dataset(SCREEN_DATA))
 
-            b1 = train_data.shuffle(8, reshuffle_each_iteration=True).batch(FLAGS.batch)
+            b1 = train_data.shuffle(8, reshuffle_each_iteration=True).batch(FLAGS.batch, drop_remainder=True)
             return cls(name,
                        train = b1.map(augment, para),
-                       test = test_data.batch(FLAGS.batch).map(augment_valid, para),
-                       screen = screen_data.batch(FLAGS.batch).map(augment_screen, para))
+                       test = test_data.batch(FLAGS.batch, drop_remainder=True).map(augment_valid, para),
+                       screen = screen_data.batch(FLAGS.batch, drop_remainder=True).map(augment_screen, para))
         return name, create
 
 augment_train = lambda x: ({'front_feat': x['front_feat'],

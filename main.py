@@ -19,13 +19,37 @@ logging.getLogger('tensorflow').setLevel(logging.ERROR)
 FLAGS = flags.FLAGS
 
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
-os.environ['NCCL_P2P_DISABLE'] = '1'
 
 seed=42
 tf.random.set_seed(seed)
 np.random.seed(seed)
 torch.manual_seed(seed)
 random.seed(seed)
+
+
+def build_mirrored_strategy():
+    gpus = utils.get_available_gpus()
+    if len(gpus) <= 1:
+        return tf.distribute.get_strategy()
+
+    if FLAGS.all_reduce_alg == 'one_device':
+        return tf.distribute.OneDeviceStrategy(device='/gpu:0')
+
+    if FLAGS.all_reduce_alg == 'nccl':
+        cross_device_ops = tf.distribute.NcclAllReduce(num_packs=FLAGS.all_reduce_num_packs)
+    else:
+        cross_device_ops = tf.distribute.HierarchicalCopyAllReduce(num_packs=FLAGS.all_reduce_num_packs)
+
+    return tf.distribute.MirroredStrategy(cross_device_ops=cross_device_ops)
+
+
+def is_collective_reduce_failure(exc):
+    message = str(exc)
+    return any(token in message for token in [
+        'CollectiveReduceV2',
+        'Error invoking NCCL',
+        'Multi-GPU collective reduce failed'
+    ])
 
 class ASOptimizer(models.EGT_Model):
     def train(self, dataset, node_dim, edge_dim, model_height, num_head, num_vnode,max_length):
@@ -34,8 +58,10 @@ class ASOptimizer(models.EGT_Model):
         NUM_GPU = len(utils.get_available_gpus())
         print(f"Num of GPUs: {NUM_GPU}")
 
-        mirrored_strategy = tf.distribute.MirroredStrategy()
-        BATCH_SIZE_PER_REPLICA = int(FLAGS.batch/NUM_GPU)
+        mirrored_strategy = build_mirrored_strategy()
+        if NUM_GPU > 0 and FLAGS.batch < NUM_GPU:
+            raise ValueError(f"FLAGS.batch ({FLAGS.batch}) must be >= number of GPUs ({NUM_GPU}).")
+        BATCH_SIZE_PER_REPLICA = max(1, int(FLAGS.batch/max(1, NUM_GPU)))
         GLOBAL_BATCH_SIZE = BATCH_SIZE_PER_REPLICA * mirrored_strategy.num_replicas_in_sync
 
         print(GLOBAL_BATCH_SIZE)
@@ -151,9 +177,18 @@ class ASOptimizer(models.EGT_Model):
 
                         data = element[0]
 
-                        loss, acc = distributed_train_step(
-                            data['front_feat'], data['front_adj'], data['front_e_feat'],
-                            data['back_feat'], data['back_adj'], data['back_e_feat'])
+                        try:
+                            loss, acc = distributed_train_step(
+                                data['front_feat'], data['front_adj'], data['front_e_feat'],
+                                data['back_feat'], data['back_adj'], data['back_e_feat'])
+                        except tf.errors.UnknownError as exc:
+                            if is_collective_reduce_failure(exc):
+                                raise RuntimeError(
+                                    'Multi-GPU collective reduce failed. '
+                                    'Try --all_reduce_alg=hierarchical_copy or --all_reduce_alg=one_device, '
+                                    'and lower --batch if needed.'
+                                ) from exc
+                            raise
 
                         losses.append(loss)
                         accs.append(acc)
@@ -288,8 +323,10 @@ class ASOptimizer(models.EGT_Model):
         NUM_GPU = len(utils.get_available_gpus())
         print(f"Num of GPUs: {NUM_GPU}")
         
-        mirrored_strategy = tf.distribute.MirroredStrategy()
-        BATCH_SIZE_PER_REPLICA = int(FLAGS.batch/NUM_GPU)
+        mirrored_strategy = build_mirrored_strategy()
+        if NUM_GPU > 0 and FLAGS.batch < NUM_GPU:
+            raise ValueError(f"FLAGS.batch ({FLAGS.batch}) must be >= number of GPUs ({NUM_GPU}).")
+        BATCH_SIZE_PER_REPLICA = max(1, int(FLAGS.batch/max(1, NUM_GPU)))
         GLOBAL_BATCH_SIZE = BATCH_SIZE_PER_REPLICA * mirrored_strategy.num_replicas_in_sync
 
         with mirrored_strategy.scope():
@@ -355,15 +392,31 @@ def main(argv):
 
     model = ASOptimizer()
     if FLAGS.mode == 'train':
-        model.train(
-            dataset=dataset,
-            node_dim=FLAGS.node_dim,
-            edge_dim=FLAGS.edge_dim,
-            model_height=FLAGS.model_height,
-            num_head=FLAGS.num_head,
-            num_vnode=FLAGS.num_vnode,
-            max_length=FLAGS.max_length,
-        )
+        try:
+            model.train(
+                dataset=dataset,
+                node_dim=FLAGS.node_dim,
+                edge_dim=FLAGS.edge_dim,
+                model_height=FLAGS.model_height,
+                num_head=FLAGS.num_head,
+                num_vnode=FLAGS.num_vnode,
+                max_length=FLAGS.max_length,
+            )
+        except RuntimeError as exc:
+            if FLAGS.auto_fallback_to_one_device and is_collective_reduce_failure(exc):
+                print('[!] Collective reduce failed on multi-GPU. Falling back to one-device strategy.')
+                FLAGS.all_reduce_alg = 'one_device'
+                model.train(
+                    dataset=dataset,
+                    node_dim=FLAGS.node_dim,
+                    edge_dim=FLAGS.edge_dim,
+                    model_height=FLAGS.model_height,
+                    num_head=FLAGS.num_head,
+                    num_vnode=FLAGS.num_vnode,
+                    max_length=FLAGS.max_length,
+                )
+            else:
+                raise
     elif FLAGS.mode == 'test':
         model.test(
             dataset=dataset,
@@ -401,5 +454,11 @@ if __name__ == '__main__':
     flags.DEFINE_float('lr', 0.00001, 'Learning rate.')
     flags.DEFINE_float('wd', 0.0000, 'Weight decay.')
     flags.DEFINE_float('type', 0, 'index.')
+    flags.DEFINE_enum('all_reduce_alg', 'hierarchical_copy', ['hierarchical_copy', 'nccl', 'one_device'],
+                      'Cross-device backend for multi-GPU training.')
+    flags.DEFINE_integer('all_reduce_num_packs', 1,
+                         'Tensor packing count for cross-device all-reduce ops.')
+    flags.DEFINE_bool('auto_fallback_to_one_device', False,
+                      'Retry training with one-device strategy when collective reduce fails.')
 
     app.run(main)
