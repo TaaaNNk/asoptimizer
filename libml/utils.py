@@ -19,6 +19,13 @@ def get_available_gpus():
 def setup_tf():
     os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
 
+    gpus = tf.config.list_physical_devices('GPU')
+    for gpu in gpus:
+        try:
+            tf.config.experimental.set_memory_growth(gpu, True)
+        except RuntimeError:
+            pass
+
 def ilog2(x):
     """Integer log2."""
     return int(np.ceil(np.log2(x)))
