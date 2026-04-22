@@ -27,20 +27,23 @@ torch.manual_seed(seed)
 random.seed(seed)
 
 
-def build_mirrored_strategy():
+def build_mirrored_strategy(requested_replicas=None):
     gpus = utils.get_available_gpus()
     if len(gpus) <= 1:
         return tf.distribute.get_strategy()
 
-    if FLAGS.all_reduce_alg == 'one_device':
-        return tf.distribute.OneDeviceStrategy(device='/gpu:0')
+    replicas = len(gpus) if requested_replicas is None else max(1, min(requested_replicas, len(gpus)))
+    devices = list(gpus[:replicas])
+
+    if FLAGS.all_reduce_alg == 'one_device' or replicas == 1:
+        return tf.distribute.OneDeviceStrategy(device=devices[0])
 
     if FLAGS.all_reduce_alg == 'nccl':
         cross_device_ops = tf.distribute.NcclAllReduce(num_packs=FLAGS.all_reduce_num_packs)
     else:
         cross_device_ops = tf.distribute.HierarchicalCopyAllReduce(num_packs=FLAGS.all_reduce_num_packs)
 
-    return tf.distribute.MirroredStrategy(cross_device_ops=cross_device_ops)
+    return tf.distribute.MirroredStrategy(devices=devices, cross_device_ops=cross_device_ops)
 
 
 def is_collective_reduce_failure(exc):
@@ -58,11 +61,15 @@ class ASOptimizer(models.EGT_Model):
         NUM_GPU = len(utils.get_available_gpus())
         print(f"Num of GPUs: {NUM_GPU}")
 
-        mirrored_strategy = build_mirrored_strategy()
-        if NUM_GPU > 0 and FLAGS.batch < NUM_GPU:
-            raise ValueError(f"FLAGS.batch ({FLAGS.batch}) must be >= number of GPUs ({NUM_GPU}).")
-        BATCH_SIZE_PER_REPLICA = max(1, int(FLAGS.batch/max(1, NUM_GPU)))
-        GLOBAL_BATCH_SIZE = BATCH_SIZE_PER_REPLICA * mirrored_strategy.num_replicas_in_sync
+        requested_replicas = min(max(1, FLAGS.batch), max(1, NUM_GPU))
+        mirrored_strategy = build_mirrored_strategy(requested_replicas=requested_replicas)
+        replicas_in_sync = mirrored_strategy.num_replicas_in_sync
+        BATCH_SIZE_PER_REPLICA = max(1, FLAGS.batch // replicas_in_sync)
+        GLOBAL_BATCH_SIZE = BATCH_SIZE_PER_REPLICA * replicas_in_sync
+
+        if GLOBAL_BATCH_SIZE != FLAGS.batch:
+            print(f"[!] FLAGS.batch={FLAGS.batch} is not divisible by replicas={replicas_in_sync}. "
+                  f"Using effective global batch size {GLOBAL_BATCH_SIZE}.")
 
         print(GLOBAL_BATCH_SIZE)
 
@@ -323,11 +330,15 @@ class ASOptimizer(models.EGT_Model):
         NUM_GPU = len(utils.get_available_gpus())
         print(f"Num of GPUs: {NUM_GPU}")
         
-        mirrored_strategy = build_mirrored_strategy()
-        if NUM_GPU > 0 and FLAGS.batch < NUM_GPU:
-            raise ValueError(f"FLAGS.batch ({FLAGS.batch}) must be >= number of GPUs ({NUM_GPU}).")
-        BATCH_SIZE_PER_REPLICA = max(1, int(FLAGS.batch/max(1, NUM_GPU)))
-        GLOBAL_BATCH_SIZE = BATCH_SIZE_PER_REPLICA * mirrored_strategy.num_replicas_in_sync
+        requested_replicas = min(max(1, FLAGS.batch), max(1, NUM_GPU))
+        mirrored_strategy = build_mirrored_strategy(requested_replicas=requested_replicas)
+        replicas_in_sync = mirrored_strategy.num_replicas_in_sync
+        BATCH_SIZE_PER_REPLICA = max(1, FLAGS.batch // replicas_in_sync)
+        GLOBAL_BATCH_SIZE = BATCH_SIZE_PER_REPLICA * replicas_in_sync
+
+        if GLOBAL_BATCH_SIZE != FLAGS.batch:
+            print(f"[!] FLAGS.batch={FLAGS.batch} is not divisible by replicas={replicas_in_sync}. "
+                  f"Using effective global batch size {GLOBAL_BATCH_SIZE}.")
 
         with mirrored_strategy.scope():
             test_data = self.dataset.test.prefetch(buffer_size=tf.data.experimental.AUTOTUNE)
